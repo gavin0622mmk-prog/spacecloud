@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太空雲盤 - Space Cloud</title>
+    <style>
+        :root { --main-blue: #00d2ff; --bg-dark: #0a0e17; --neon-green: #00ff88; }
+        
+        /* 動態背景容器 */
+        .bg-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; overflow: hidden; background-color: #000;
+        }
+
+        .bg-image {
+            width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('./1000043386.jpg') no-repeat center center;
+            background-size: cover;
+            /* 啟動動畫：20秒循環，來回平滑移動 */
+            animation: space-travel 20s ease-in-out infinite alternate;
+        }
+
+        /* 宇宙航行縮放動畫 */
+        @keyframes space-travel {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.15) rotate(1deg); }
+        }
+
+        body { 
+            color: white; font-family: 'Segoe UI', sans-serif;
+            display: flex; justify-content: center; align-items: center; 
+            min-height: 100vh; margin: 0;
+        }
+
+        /* 毛玻璃質感 */
+        .card, #dashboard { 
+            background: rgba(10, 14, 23, 0.7); padding: 40px; border-radius: 20px; 
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 210, 255, 0.3); 
+            width: 100%; max-width: 500px; text-align: center; 
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+        }
+
+        #dashboard { display: none; max-width: 800px; }
+
+        input, textarea { 
+            width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; 
+            border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.5); 
+            color: white; box-sizing: border-box; outline: none; 
+        }
+
+        button { 
+            padding: 10px 25px; border-radius: 8px; border: none; 
+            background: var(--main-blue); color: black; font-weight: bold; 
+            cursor: pointer; transition: 0.4s; 
+        }
+
+        button:hover { 
+            box-shadow: 0 0 20px var(--main-blue); 
+            transform: translateY(-3px);
+        }
+
+        /* 檔案列表樣式 */
+        .file-item { 
+            display: flex; justify-content: space-between; padding: 15px; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); align-items: center; 
+        }
+
+        .modal { 
+            display: none; position: fixed; z-index: 100; left: 0; top: 0; 
+            width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); 
+        }
+        .modal-content { 
+            background: rgba(21, 27, 38, 0.9); margin: 10% auto; padding: 25px; 
+            border: 1px solid var(--main-blue); width: 85%; max-width: 600px; border-radius: 15px; 
+        }
+        textarea { height: 250px; font-family: 'Courier New', monospace; color: var(--neon-green); }
+
+        .step { display: none; }
+        .step.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div class="bg-container">
+        <div class="bg-image"></div>
+    </div>
+
+    <div id="auth-card" class="card">
+        <h2 style="text-shadow: 0 0 10px var(--main-blue);">SPACE CLOUD</h2>
+        <div id="step1" class="step active">
+            <p>第一步：電子郵件</p>
+            <input type="email" id="email" placeholder="admin (直接進入) / email">
+            <button onclick="checkEmail()">下一步</button>
+        </div>
+        <div id="step2" class="step">
+            <p>第二步：使用者名稱</p>
+            <input type="text" id="username" placeholder="你的太空代號">
+            <button onclick="goStep(3)">下一步</button>
+        </div>
+        <div id="step3" class="step">
+            <p>第三步：安全驗證</p>
+            <input type="password" id="pw" placeholder="設定密碼">
+            <button onclick="handleSignUp()">啟動引擎</button>
+        </div>
+    </div>
+
+    <div id="dashboard">
+        <h2 id="welcome-msg" style="color:var(--main-blue)">太空艙</h2>
+        <div id="file-list"></div>
+    </div>
+
+    <div id="fileModal" class="modal">
+        <div class="modal-content">
+            <h3 id="modalFileName" style="color:var(--main-blue)">檔案內容</h3>
+            <textarea id="fileEditor"></textarea>
+            <div style="text-align: right; gap: 10px; display: flex; justify-content: flex-end;">
+                <button style="background:#555; color:white;" onclick="closePreview()">關閉</button>
+                <button onclick="saveAndDownload()">儲存並下載</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 邏輯保持不變，優化互動
+        let userData = { username: "Gavin", files: [
+            { id: '1', name: '歡迎使用太空雲盤.txt', content: '這是你的星際儲存空間。\n在這裡你可以自由編輯檔案並分享給隊友。' }
+        ]};
+        let currentEditingId = null;
+
+        function checkEmail() {
+            const email = document.getElementById('email').value.trim();
+            if (email === "admin") return showDashboard();
+            if (email.includes('@')) goStep(2);
+            else alert("🛸 請輸入正確格式！");
+        }
+
+        function goStep(n) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step' + n).classList.add('active');
+        }
+
+        function handleSignUp() {
+            userData.username = document.getElementById('username').value || "Gavin";
+            showDashboard();
+        }
+
+        function showDashboard() {
+            document.getElementById('auth-card').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            document.getElementById('welcome-msg').innerText = `🚀 ${userData.username} 的太空艙`;
+            renderFiles();
+        }
+
+        function renderFiles() {
+            const list = document.getElementById('file-list');
+            list.innerHTML = userData.files.map(f => `
+                <div class="file-item">
+                    <span>📄 ${f.name}</span>
+                    <div style="display:flex; gap:10px;">
+                        <button onclick="openPreview('${f.id}')">預覽</button>
+                        <button style="background:transparent; border:1px solid var(--main-blue); color:var(--main-blue)" onclick="shareFile('${f.id}')">分享</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openPreview(id) {
+            currentEditingId = id;
+            const file = userData.files.find(f => f.id === id);
+            document.getElementById('modalFileName').innerText = file.name;
+            document.getElementById('fileEditor').value = file.content;
+            document.getElementById('fileModal').style.display = 'block';
+        }
+
+        function closePreview() { document.getElementById('fileModal').style.display = 'none'; }
+
+        function saveAndDownload() {
+            const newContent = document.getElementById('fileEditor').value;
+            const file = userData.files.find(f => f.id === currentEditingId);
+            file.content = newContent;
+            
+            const blob = new Blob([newContent], {type: 'text/plain'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = file.name;
+            a.click();
+            
+            alert("📡 檔案已下載！");
+            closePreview();
+        }
+
+        function shareFile(id) {
+            const url = window.location.href;
+            navigator.clipboard.writeText(url);
+            alert("🔗 分享連結已複製！");
+        }
+    </script>
+</body>
+</html>
